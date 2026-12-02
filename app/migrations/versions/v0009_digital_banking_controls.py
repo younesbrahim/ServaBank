@@ -1,0 +1,72 @@
+"""Saved beneficiaries, scheduled transfer controls, fraud alerts and ISO 20022 outbox."""
+import re
+VERSION = 9
+DESCRIPTION = "Beneficiaries, scheduled transfers, transfer limits, fraud alerts and ISO 20022 outbox"
+
+def upgrade(connection, backend=None):
+    if backend is None:
+        from app.database import DB_BACKEND
+        backend = DB_BACKEND
+    if backend not in ("sqlite", "postgresql"):
+        raise ValueError(f"Unsupported database backend: {backend}")
+    if backend == "postgresql":
+        connection.execute("ALTER TABLE virtual_cards ADD COLUMN IF NOT EXISTS pan_ciphertext TEXT")
+        connection.execute("ALTER TABLE virtual_cards ADD COLUMN IF NOT EXISTS pan_key_version INTEGER NOT NULL DEFAULT 1")
+    else:
+        cols = {r['name'] for r in connection.execute("PRAGMA table_info(virtual_cards)").fetchall()}
+        if 'pan_ciphertext' not in cols:
+            connection.execute("ALTER TABLE virtual_cards ADD COLUMN pan_ciphertext TEXT")
+        if 'pan_key_version' not in cols:
+            connection.execute("ALTER TABLE virtual_cards ADD COLUMN pan_key_version INTEGER NOT NULL DEFAULT 1")
+    statements = [
+        """CREATE TABLE IF NOT EXISTS beneficiaries (
+            id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            destination_account_id INTEGER NOT NULL REFERENCES accounts(id), nickname TEXT NOT NULL,
+            account_number TEXT NOT NULL, holder_name_snapshot TEXT NOT NULL,
+            currency TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'VERIFIED' CHECK(status IN ('VERIFIED','BLOCKED')),
+            verified_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(user_id,destination_account_id))""",
+        "CREATE INDEX IF NOT EXISTS idx_beneficiaries_user ON beneficiaries(user_id,status,created_at DESC)",
+        """CREATE TABLE IF NOT EXISTS scheduled_transfers (
+            id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            source_account_id INTEGER NOT NULL REFERENCES accounts(id),
+            beneficiary_id INTEGER NOT NULL REFERENCES beneficiaries(id),
+            amount_cents INTEGER NOT NULL CHECK(amount_cents>0), currency TEXT NOT NULL,
+            frequency TEXT NOT NULL CHECK(frequency IN ('ONCE','WEEKLY','MONTHLY')),
+            next_run_at TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK(status IN ('ACTIVE','PAUSED','CANCELLED','COMPLETED')),
+            last_run_at TEXT, last_approval_id INTEGER REFERENCES approval_requests(id),
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""",
+        "CREATE INDEX IF NOT EXISTS idx_scheduled_due ON scheduled_transfers(status,next_run_at)",
+        """CREATE TABLE IF NOT EXISTS transfer_limits (
+            id INTEGER PRIMARY KEY, client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+            currency TEXT NOT NULL DEFAULT 'DZD' CHECK(currency IN ('DZD','EUR')),
+            daily_limit_cents INTEGER NOT NULL DEFAULT 50000000 CHECK(daily_limit_cents>0),
+            monthly_limit_cents INTEGER NOT NULL DEFAULT 300000000 CHECK(monthly_limit_cents>0),
+            updated_by INTEGER REFERENCES users(id), updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(client_id,currency))""",
+        """CREATE TABLE IF NOT EXISTS fraud_alerts (
+            id INTEGER PRIMARY KEY, reference TEXT NOT NULL UNIQUE,
+            user_id INTEGER NOT NULL REFERENCES users(id), approval_id INTEGER REFERENCES approval_requests(id),
+            score INTEGER NOT NULL CHECK(score BETWEEN 0 AND 100), risk_level TEXT NOT NULL CHECK(risk_level IN ('MEDIUM','HIGH','CRITICAL')),
+            reasons TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'OPEN' CHECK(status IN ('OPEN','CLEARED','BLOCKED')),
+            reviewed_by INTEGER REFERENCES users(id), review_note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, reviewed_at TEXT)""",
+        "CREATE INDEX IF NOT EXISTS idx_fraud_alerts_status ON fraud_alerts(status,created_at DESC)",
+        """CREATE TABLE IF NOT EXISTS iso20022_outbox (
+            id INTEGER PRIMARY KEY, message_id TEXT NOT NULL UNIQUE,
+            approval_id INTEGER NOT NULL UNIQUE REFERENCES approval_requests(id),
+            message_type TEXT NOT NULL DEFAULT 'pain.001.001.09', payload_xml TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'DRAFT' CHECK(status IN ('DRAFT','READY','EXPORTED','ACKNOWLEDGED','REJECTED')),
+            created_by INTEGER NOT NULL REFERENCES users(id), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            exported_at TEXT, provider_reference TEXT)""",
+        "CREATE INDEX IF NOT EXISTS idx_iso_outbox_status ON iso20022_outbox(status,created_at DESC)",
+    ]
+    if backend == 'postgresql':
+        def pg(sql):
+            sql = sql.replace('id INTEGER PRIMARY KEY', 'id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY')
+            sql = re.sub(r'\bINTEGER\b', 'BIGINT', sql, flags=re.I)
+            sql = re.sub(r'(TEXT(?:\s+NOT NULL)?\s+DEFAULT) CURRENT_TIMESTAMP\b', r'\1 (CURRENT_TIMESTAMP::text)', sql, flags=re.I)
+            return sql
+        statements = [pg(s) for s in statements]
+    for statement in statements:
+        connection.execute(statement)

@@ -1,0 +1,21 @@
+# OPTIONAL WAL ARCHIVE CAPTURE EXAMPLE ONLY. NOT a complete PITR configuration.
+# This enables archiving of WAL files but does not configure a physical base backup,
+# restore_command, recovery target, or a tested recovery procedure.
+# It is NOT included by compose.yaml by default. Configure the host archive path first.
+# Read deploy/postgres-pitr/README.md before enabling this override.
+services:
+  postgres:
+    volumes:
+      - type: bind
+        source: ${BANK_POSTGRES_WAL_ARCHIVE_DIR:?Set BANK_POSTGRES_WAL_ARCHIVE_DIR to a separate persistent host folder}
+        target: /wal_archive
+    command:
+      - postgres
+      - -c
+      - wal_level=replica
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_timeout=300
+      - -c
+      - archive_command=if test -f /wal_archive/%f; then cmp -s "%p" "/wal_archive/%f"; else tmp="/wal_archive/.%f.tmp"; cp "%p" "$$tmp" && sync && mv "$$tmp" "/wal_archive/%f"; fi
