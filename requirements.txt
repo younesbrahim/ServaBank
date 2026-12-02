@@ -1,0 +1,11 @@
+fastapi==0.165.0
+starlette==1.10.0
+uvicorn==0.54.0
+pydantic==2.14.4
+httpx==0.28.1
+qrcode[pil]==8.2
+cryptography==50.0.2
+python-dotenv==1.1.0
+psycopg[binary,pool]==3.3.9
+openpyxl==3.1.5
+email-validator==2.3.0

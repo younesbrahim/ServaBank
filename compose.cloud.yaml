@@ -1,0 +1,73 @@
+# Cloud deployment using a managed PostgreSQL service.
+# This file intentionally defines no database container or database volume.
+name: ${COMPOSE_PROJECT_NAME:-sereva-bank-cloud}
+
+services:
+  bankservices:
+    init: true
+    stop_grace_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    build: .
+    ports:
+      # Keep the application private on the host; terminate public TLS at a reviewed reverse proxy.
+      - "127.0.0.1:${BANKSERVICES_HOST_PORT:-8000}:8000"
+    environment:
+      BANKSERVICES_SECRET: ${BANKSERVICES_SECRET:?Set BANKSERVICES_SECRET in the deployment secret store}
+      BANK_BOOTSTRAP_ADMIN_USERNAME: ${BANK_BOOTSTRAP_ADMIN_USERNAME:?Set BANK_BOOTSTRAP_ADMIN_USERNAME}
+      BANK_BOOTSTRAP_ADMIN_PASSWORD: ${BANK_BOOTSTRAP_ADMIN_PASSWORD:?Set BANK_BOOTSTRAP_ADMIN_PASSWORD}
+      DATABASE_URL: ${BANK_DATABASE_URL:?Set BANK_DATABASE_URL with sslmode=verify-full}
+      BANK_REQUIRE_DATABASE_TLS: "true"
+      BANK_DB_POOL_MIN: ${BANK_DB_POOL_MIN:-1}
+      BANK_DB_POOL_MAX: ${BANK_DB_POOL_MAX:-10}
+      BANK_DB_POOL_TIMEOUT: ${BANK_DB_POOL_TIMEOUT:-10}
+      BANK_DB_STATEMENT_TIMEOUT_MS: ${BANK_DB_STATEMENT_TIMEOUT_MS:-30000}
+      BANK_DB_LOCK_TIMEOUT_MS: ${BANK_DB_LOCK_TIMEOUT_MS:-5000}
+      BANK_DB_IDLE_TRANSACTION_TIMEOUT_MS: ${BANK_DB_IDLE_TRANSACTION_TIMEOUT_MS:-30000}
+      BANK_RATE_LIMIT_ENABLED: "true"
+      BANK_ALLOWED_HOSTS: ${BANK_ALLOWED_HOSTS:?Set BANK_ALLOWED_HOSTS to the public DNS names served by this deployment}
+      BANK_TRUSTED_PROXY_CIDRS: ${BANK_TRUSTED_PROXY_CIDRS:?Set BANK_TRUSTED_PROXY_CIDRS to the exact proxy source CIDRs}
+      BANK_REQUIRE_TRANSFER_MFA: "true"
+      BANK_MAX_REQUEST_BYTES: ${BANK_MAX_REQUEST_BYTES:-1048576}
+      BANK_REQUIRE_HTTPS: "true"
+      BANK_SESSION_IDLE_MINUTES: ${BANK_SESSION_IDLE_MINUTES:-30}
+      BANK_APPROVAL_THRESHOLD_CENTS: ${BANK_APPROVAL_THRESHOLD_CENTS:-10000000}
+      BANK_ANNUAL_INTEREST_BPS: ${BANK_ANNUAL_INTEREST_BPS:-200}
+      BANK_CURRENT_ACCOUNT_MONTHLY_FEE_CENTS: ${BANK_CURRENT_ACCOUNT_MONTHLY_FEE_CENTS:-5000}
+      BANK_EUR_ANNUAL_INTEREST_BPS: ${BANK_EUR_ANNUAL_INTEREST_BPS:-200}
+      BANK_EUR_CURRENT_ACCOUNT_MONTHLY_FEE_CENTS: ${BANK_EUR_CURRENT_ACCOUNT_MONTHLY_FEE_CENTS:-0}
+      BANK_LOGIN_FAILURE_LIMIT: ${BANK_LOGIN_FAILURE_LIMIT:-5}
+      BANK_LOGIN_LOCK_SECONDS: ${BANK_LOGIN_LOCK_SECONDS:-900}
+      BANK_SMTP_HOST: ${BANK_SMTP_HOST:-}
+      BANK_SMTP_PORT: ${BANK_SMTP_PORT:-587}
+      BANK_SMTP_USERNAME: ${BANK_SMTP_USERNAME:-}
+      BANK_SMTP_PASSWORD: ${BANK_SMTP_PASSWORD:-}
+      BANK_SMTP_SSL: ${BANK_SMTP_SSL:-false}
+      BANK_SMTP_TIMEOUT: ${BANK_SMTP_TIMEOUT:-8}
+      BANK_EMAIL_FROM: ${BANK_EMAIL_FROM:-}
+      BANK_EMAIL_PIN_IP_HOURLY_LIMIT: ${BANK_EMAIL_PIN_IP_HOURLY_LIMIT:-20}
+      BANK_REQUIRE_CASH_SESSION: ${BANK_REQUIRE_CASH_SESSION:-true}
+      BANK_BACKUP_DIR: /app/backups
+      BANK_BACKUP_ENCRYPTION_ENABLED: "true"
+      BANK_REQUIRE_ENCRYPTED_BACKUPS: "true"
+      BANK_BACKUP_ENCRYPTION_KEY: ${BANK_BACKUP_ENCRYPTION_KEY:?Set BANK_BACKUP_ENCRYPTION_KEY in the deployment secret store}
+      BANK_BACKUP_ENCRYPTION_KEY_FILE: ${BANK_BACKUP_ENCRYPTION_KEY_FILE:-}
+      BANK_BACKUP_MAX_AGE_HOURS: ${BANK_BACKUP_MAX_AGE_HOURS:-26}
+      BANK_BACKUP_MIN_FREE_MB: ${BANK_BACKUP_MIN_FREE_MB:-256}
+    volumes:
+      - type: bind
+        source: ${BANK_BACKUP_DIR:-./backups}
+        target: /app/backups
+        bind:
+          create_host_path: true
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health/ready', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 45s
+

@@ -1,0 +1,22 @@
+import CustomerMfaPanel from '../components/CustomerMfaPanel';
+import { t } from '../i18n';
+import {
+  useEffect,
+  useState,
+  useMutation,
+  useQueryClient,
+  api,
+  createIdempotencyKey,
+  money,
+  useData,
+  PageHead,
+  Panel,
+  PanelHead,
+  Table,
+  ErrorBox,
+  HealthRow,
+  RemoteSearchSelect
+} from '../screen-kit';
+
+
+export default function Profile() { const qc = useQueryClient(); const profile = useData<any>('profile', '/api/customer/profile'); const [email, setEmail] = useState(''); const [phone, setPhone] = useState(''); const [sourceAccount, setSourceAccount] = useState<any | null>(null); const [dest, setDest] = useState(''); const [amt, setAmt] = useState(''); const [desc, setDesc] = useState(''); const [totpCode, setTotpCode] = useState(''); useEffect(() => { if (profile.data) { setEmail(profile.data.email); setPhone(profile.data.phone) ;} }, [profile.data]); const save = useMutation({ mutationFn: () => api.put('/api/customer/profile', { email, phone }), onSuccess: () => profile.refetch() }); const requests = useData<any[]>('transfer-requests', '/api/customer/transfer-requests'); const transfer = useMutation({ mutationFn: () => api.post('/api/customer/transfer-requests', { source_account_id: Number(sourceAccount?.id), destination_account_number: dest, amount: amt, description: desc, idempotency_key: createIdempotencyKey(), totp_code: totpCode.trim() }), onSuccess: () => { setAmt(''); setSourceAccount(null); setDest(''); setDesc(''); setTotpCode(''); qc.invalidateQueries({ queryKey: ['transfer-requests'] }) ;} }); return <><PageHead eyebrow="ESPACE PERSONNEL" title={t("Mon profil")} desc="Coordonnées et informations de votre relation bancaire." /><CustomerMfaPanel /><div className="grid-two"><Panel><PanelHead title={t("Coordonnées")} /><form className="stack-form" onSubmit={e => { e.preventDefault(); save.mutate() ;}}><label>{t("Adresse e-mail")}<input type="email" value={email} onChange={e => setEmail(e.target.value)} /></label><label>{t("Téléphone")}<input value={phone} onChange={e => setPhone(e.target.value)} /></label><ErrorBox error={save.error} /><button className="btn primary">{t("Enregistrer")}</button></form><HealthRow label="Numéro client" value={profile.data?.customer_number || '—'} /><HealthRow label="Comptes actifs" value={profile.data?.account_count ?? '—'} /><HealthRow label="Solde agrégé" value={Object.entries(profile.data?.balances || {}).map(([code, amount]: [string, any]) => money(amount, code)).join(' · ') || '—'} /></Panel><Panel><PanelHead title={t("Demander un virement")} /><form className="stack-form" onSubmit={e => { e.preventDefault(); transfer.mutate() ;}}><RemoteSearchSelect label={t("Compte source")} endpoint="/api/accounts" queryParams={{ status: 'ACTIVE' }} value={sourceAccount?.id ?? null} selectedOption={sourceAccount} onChange={setSourceAccount} getOptionLabel={option => `${option.account_number} · ${option.currency}`} getOptionDescription={option => `${money(option.balance, option.currency)} · ${option.first_name || ''} ${option.last_name || ''}`.trim()} placeholder={t('Rechercher un compte par numéro…')} required /><label>{t("Compte bénéficiaire")}<input required value={dest} onChange={e => setDest(e.target.value)} placeholder={t("Numéro du compte")} /></label><label>{t("Montant (")}{sourceAccount?.currency || 'devise du compte'}{t(")")}<input required type="number" min="0.01" step="0.01" value={amt} onChange={e => setAmt(e.target.value)} /></label><label>{t("Motif")}<input value={desc} onChange={e => setDesc(e.target.value)} maxLength={180} /></label><label>{t("Code de confirmation (authentificateur)")}<input inputMode="numeric" autoComplete="one-time-code" value={totpCode} onChange={e => setTotpCode(e.target.value.replace(/\D/g, '').slice(0, 6))} maxLength={6} required /></label><ErrorBox error={transfer.error} /><button className="btn primary" disabled={!sourceAccount || !dest.trim() || Number(amt) <= 0 || totpCode.trim().length !== 6 || transfer.isPending}>{t("Soumettre pour validation")}</button></form><PanelHead title={t("Mes demandes de virement")} /><Table rows={requests.data || []} columns={[{ key: 'reference', label: 'Référence' }, { key: 'status', label: 'Statut' }, { key: 'amount', label: 'Montant', money: true }, { key: 'currency', label: 'Devise' }, { key: 'created_at', label: 'Date', date: true }]} /><p className="muted note-text">{t("Les demandes soumises en validation n’affectent pas le solde avant approbation.")}</p></Panel></div></> ;}
