@@ -1,0 +1,33 @@
+@startuml SEREVA_USE_CASE_CUSTOMER_SERVICES
+ title SEREVA BANK — Customer Accounts and Services Use Cases
+ left to right direction
+ skinparam packageStyle rectangle
+ skinparam shadowing false
+ skinparam actorStyle awesome
+ skinparam usecase { BackgroundColor #F8FAFC BorderColor #334155 FontColor #0F172A }
+ actor Customer
+ rectangle "SEREVA BANK — Customer Services" {
+   package "Accounts and everyday services" {
+     usecase "View own accounts, balances\nand statements" as View
+     usecase "Manage beneficiaries\nand scheduled transfers" as Beneficiaries
+     usecase "View notifications\nand manage registered devices" as Notifications
+     usecase "Open support request\nand exchange messages" as Support
+   }
+   package "SEREVA Advantage" {
+     usecase "Browse published offers\nand submit financing application" as Apply
+     usecase "View financing contract\nand installment schedule" as Contract
+     usecase "View collection mandate\nand repayment history" as MandateHistory
+   }
+ }
+ Customer --> View
+ Customer --> Beneficiaries
+ Customer --> Notifications
+ Customer --> Support
+ Customer --> Apply
+ Customer --> Contract
+ Customer --> MandateHistory
+ note bottom of Apply
+   Eligibility is based on the customer's verified financial profile
+   and the offer's published terms. This is not a real credit bureau.
+ end note
+@enduml

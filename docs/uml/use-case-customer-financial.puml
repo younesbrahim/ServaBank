@@ -1,0 +1,48 @@
+@startuml SEREVA_USE_CASE_CUSTOMER_FINANCIAL
+ title SEREVA BANK — Customer Financial Authorization Use Cases
+ left to right direction
+ skinparam packageStyle rectangle
+ skinparam shadowing false
+ skinparam actorStyle awesome
+ skinparam usecase { BackgroundColor #F8FAFC BorderColor #334155 FontColor #0F172A }
+ actor Customer
+ rectangle "SEREVA BANK — Protected Customer Actions" {
+   package "Financial requests" {
+     usecase "Submit transfer request" as Transfer
+     usecase "Create collection mandate" as CreateMandate
+     usecase "Revoke collection mandate" as RevokeMandate
+     usecase "Accept financing contract" as Accept
+     usecase "Reveal simulated card PAN" as Reveal
+   }
+   package "Mandatory / conditional controls" {
+     usecase "Validate authenticated customer\nand account ownership" as Authorize
+     usecase "Validate balance, currency\nand transfer limits" as Limits
+     usecase "Score transfer request\nwith heuristic risk rules" as RiskAssessment
+     usecase "Consume fresh step-up MFA" as MFA
+     usecase "Re-authenticate password" as Password
+   }
+ }
+ Customer --> Transfer
+ Customer --> CreateMandate
+ Customer --> RevokeMandate
+ Customer --> Accept
+ Customer --> Reveal
+ Transfer ..> Authorize : <<include>>
+ Transfer ..> Limits : <<include>>
+ MFA ..> Transfer : <<extend>>\n[when BANK_REQUIRE_TRANSFER_MFA=true]
+ RiskAssessment ..> Transfer : <<extend>>\n[when heuristic thresholds trigger]
+ CreateMandate ..> Authorize : <<include>>
+ CreateMandate ..> MFA : <<include>>
+ RevokeMandate ..> Authorize : <<include>>
+ Accept ..> MFA : <<include>>
+ Reveal ..> Authorize : <<include>>
+ Reveal ..> Password : <<include>>
+ MFA ..> Reveal : <<extend>>\n[when customer MFA is enabled]
+ note bottom of Transfer
+   A request is not a debit. Staff approval and posting are separate.
+ end note
+ note bottom of Reveal
+   Card data is simulated. CVV is never stored and generated PANs
+   are invalid for real payment networks.
+ end note
+@enduml

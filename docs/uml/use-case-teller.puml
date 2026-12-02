@@ -1,0 +1,41 @@
+@startuml SEREVA_USE_CASE_TELLER
+ title SEREVA BANK — Teller and Cash Desk Use Cases
+ left to right direction
+ skinparam packageStyle rectangle
+ skinparam shadowing false
+ skinparam actorStyle awesome
+ skinparam usecase { BackgroundColor #F8FAFC BorderColor #334155 FontColor #0F172A }
+ actor Teller
+ actor Manager
+ actor Administrator as Admin
+ rectangle "SEREVA BANK — Cash Desk" {
+   package "Cash desk operations" {
+     usecase "Open cash session" as OpenSession
+     usecase "Close cash session" as CloseSession
+     usecase "Record cash deposit\nor withdrawal" as Cash
+     usecase "Verify active cash session" as ActiveSession
+   }
+   package "Customer counter" {
+     usecase "Search customer and account records" as Search
+     usecase "Create / update customer records" as CustomerRecords
+   }
+   package "Controls" {
+     usecase "Append audit event" as Audit
+   }
+ }
+ Teller --> OpenSession
+ Teller --> CloseSession
+ Teller --> Cash
+ Teller --> Search
+ Teller --> CustomerRecords
+ Manager --> OpenSession
+ Manager --> CloseSession
+ Manager --> Cash
+ Manager --> Search
+ Manager --> CustomerRecords
+ Admin --> CloseSession
+ Cash ..> Audit : <<include>>
+ OpenSession ..> Audit : <<include>>
+ CloseSession ..> Audit : <<include>>
+ ActiveSession ..> Cash : <<extend>>\n[when BANK_REQUIRE_CASH_SESSION=true]
+@enduml

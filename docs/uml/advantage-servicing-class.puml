@@ -1,0 +1,123 @@
+@startuml SEREVA_ADVANTAGE_SERVICING_CLASS
+ title SEREVA BANK — Advantage Servicing, Repayment and Reversal Classes
+ left to right direction
+ skinparam classAttributeIconSize 0
+ skinparam linetype ortho
+ skinparam shadowing false
+ skinparam packageStyle rectangle
+ skinparam class { BackgroundColor #F8FAFC BorderColor #334155 FontColor #0F172A }
+
+ class User <<table>> {
+   id : BIGINT
+   role : TEXT
+ }
+ class Account <<table>> {
+   id : BIGINT
+   account_number : TEXT
+   currency : TEXT
+ }
+ class Transaction <<table>> {
+   id : BIGINT
+   reference : TEXT
+   amount_cents : BIGINT
+   currency : TEXT
+   status : TEXT
+ }
+ class AdvantageContract <<table>> {
+   id : BIGINT
+   contract_number : TEXT
+   client_id : BIGINT
+   status : TEXT
+ }
+ class AdvantageInstallment <<table>> {
+   id : BIGINT
+   contract_id : BIGINT
+   installment_number : INTEGER
+   amount_cents : BIGINT
+   paid_cents : BIGINT
+   status : TEXT
+ }
+ class AdvantageServicingOperation <<table>> {
+   id : BIGINT
+   contract_id : BIGINT
+   operation_type : TEXT
+   amount_cents : BIGINT
+   source_account_id : BIGINT?
+   idempotency_key : TEXT
+ }
+ class AdvantageServicingJournal <<table>> {
+   id : BIGINT
+   operation_id : BIGINT
+   contract_id : BIGINT
+   reference : TEXT
+ }
+ class AdvantageServicingEntry <<table>> {
+   id : BIGINT
+   journal_id : BIGINT
+   account_code : TEXT
+   side : DEBIT | CREDIT
+   amount_cents : BIGINT
+ }
+ class AdvantageServicingResult <<table>> {
+   id : BIGINT
+   operation_id : BIGINT
+   result_payload : TEXT
+ }
+ class AdvantageRepaymentAllocation <<table>> {
+   id : BIGINT
+   operation_id : BIGINT
+   installment_id : BIGINT
+   amount_cents : BIGINT
+ }
+ class AdvantageRepaymentReversal <<table>> {
+   id : BIGINT
+   original_operation_id : BIGINT
+   contract_id : BIGINT
+   transaction_id : BIGINT
+   amount_cents : BIGINT
+   reason : TEXT
+ }
+ class AdvantageRepaymentReversalJournal <<table>> {
+   id : BIGINT
+   reversal_id : BIGINT
+   contract_id : BIGINT
+   reference : TEXT
+ }
+ class AdvantageRepaymentReversalAllocation <<table>> {
+   id : BIGINT
+   reversal_id : BIGINT
+   installment_id : BIGINT
+   amount_cents : BIGINT
+ }
+ class AdvantageRepaymentReversalEntry <<table>> {
+   id : BIGINT
+   journal_id : BIGINT
+   account_code : TEXT
+   side : DEBIT | CREDIT
+   amount_cents : BIGINT
+ }
+
+ AdvantageContract "1" -- "0..*" AdvantageServicingOperation
+ User "1" -- "0..*" AdvantageServicingOperation : actor_user_id
+ Account "0..1" -- "0..*" AdvantageServicingOperation : source_account_id
+ AdvantageContract "1" -- "0..*" AdvantageServicingJournal : contract_id
+ AdvantageServicingOperation "1" *-- "0..1" AdvantageServicingJournal
+ AdvantageServicingOperation "1" *-- "0..1" AdvantageServicingResult
+ AdvantageServicingJournal "1" *-- "2..*" AdvantageServicingEntry
+ AdvantageServicingOperation "1" -- "0..*" AdvantageRepaymentAllocation
+ AdvantageInstallment "1" -- "0..*" AdvantageRepaymentAllocation
+ AdvantageServicingOperation "1" -- "0..1" AdvantageRepaymentReversal : unique original_operation_id
+ AdvantageContract "1" -- "0..*" AdvantageRepaymentReversal
+ Transaction "1" -- "0..*" AdvantageRepaymentReversal
+ User "1" -- "0..*" AdvantageRepaymentReversal : actor_user_id
+ AdvantageRepaymentReversal "1" *-- "0..1" AdvantageRepaymentReversalJournal
+ AdvantageContract "1" -- "0..*" AdvantageRepaymentReversalJournal
+ AdvantageRepaymentReversalJournal "1" *-- "2..*" AdvantageRepaymentReversalEntry
+ AdvantageRepaymentReversal "1" *-- "0..*" AdvantageRepaymentReversalAllocation
+ AdvantageInstallment "1" -- "0..*" AdvantageRepaymentReversalAllocation
+
+ note bottom of AdvantageRepaymentReversal
+   Reversals are compensating records. The original operation and journal
+   are retained; the reversal posts a separate balanced journal.
+ end note
+@enduml

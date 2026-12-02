@@ -1,0 +1,30 @@
+@startuml SEREVA_COMPONENT_DEPLOYMENT_CURRENT
+ title SEREVA BANK 1.0.0 — Component and Deployment View
+ left to right direction
+ skinparam componentStyle rectangle
+ skinparam shadowing false
+ node "User device" {
+  component "React SPA\nReact 18 + TypeScript + Vite" as SPA
+ }
+ node "Docker host" {
+  component "FastAPI application\nREST API + auth + business services" as API
+  database "PostgreSQL 16\nfinancial system of record" as DB
+  component "Advantage collections worker\noptional Compose profile" as Worker
+  folder "Backup storage\nmounted directory" as Backup
+ }
+ cloud "Configured SMTP service\noptional" as SMTP
+ cloud "Webhook sender\noptional evidence only" as Hook
+ SPA --> API : HTTP(S) REST / JSON
+ API --> DB : Psycopg pool / SQL
+ Worker --> API : private token-authenticated API
+ API --> Backup : backup / restore scripts
+ API --> SMTP : optional email PIN
+ Hook --> API : signed HMAC event evidence
+ note bottom of API
+  API enforces authorization, branch scope and ownership.
+  Browser never connects directly to PostgreSQL.
+ end note
+ note bottom of Hook
+  Webhook intake stores evidence only; it does not settle payments.
+ end note
+@enduml

@@ -1,0 +1,74 @@
+@startuml SEREVA_CORE_DOMAIN_MODEL
+ title SEREVA BANK — Core Domain Model (conceptual)
+ skinparam classAttributeIconSize 0
+ skinparam shadowing false
+ class Branch {
+  id : bigint
+  code : text
+  name : text
+  active : boolean
+ }
+ class User {
+  id : bigint
+  username : text
+  role : ADMIN / MANAGER / TELLER / CUSTOMER
+  branch_id : bigint?
+  client_id : bigint?
+  active : boolean
+ }
+ class Client {
+  id : bigint
+  customer_number : text
+  status : text
+ }
+ class Account {
+  id : bigint
+  account_number : text
+  account_type : text
+  currency : char(3)
+  balance_cents : bigint
+  status : text
+ }
+ class Transaction {
+  id : bigint
+  reference : text
+  amount_cents : bigint
+  currency : char(3)
+  status : text
+  idempotency_key : text?
+ }
+ class LedgerEntry {
+  id : bigint
+  side : DEBIT / CREDIT
+  amount_cents : bigint
+  currency : char(3)
+ }
+ class ApprovalRequest {
+  id : bigint
+  status : text
+  requested_by : bigint
+  reviewed_by : bigint?
+ }
+ class Currency {
+  code : char(3)
+  name : text
+  symbol : text
+  active : boolean
+ }
+ Branch "1" -- "0..*" User
+ Branch "0..1" -- "0..*" Client
+ Client "1" -- "0..*" Account
+ Client "0..1" -- "0..1" User : customer identity
+ Currency "1" -- "0..*" Account
+ Account "1" -- "0..*" Transaction : source / destination
+ Transaction "1" *-- "2..*" LedgerEntry
+ Account "0..1" -- "0..*" LedgerEntry
+ Account "1" -- "0..*" ApprovalRequest
+ User "1" -- "0..*" ApprovalRequest : requester
+ User "0..1" -- "0..*" ApprovalRequest : reviewer
+ note right of Transaction
+  Conceptual view of core entities.
+  Exact columns and foreign keys are in
+  the migrated database schema and ERD files.
+ end note
+@enduml

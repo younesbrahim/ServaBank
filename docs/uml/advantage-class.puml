@@ -1,0 +1,86 @@
+@startuml SEREVA_ADVANTAGE_PRODUCT_CLASS
+ title SEREVA BANK — Advantage Offers and Contract Classes
+ left to right direction
+ skinparam classAttributeIconSize 0
+ skinparam linetype ortho
+ skinparam shadowing false
+ skinparam packageStyle rectangle
+ skinparam class { BackgroundColor #F8FAFC BorderColor #334155 FontColor #0F172A }
+
+ class Client <<table>> {
+   id : BIGINT
+   customer_number : TEXT
+ }
+ class User <<table>> {
+   id : BIGINT
+   role : TEXT
+ }
+ class Account <<table>> {
+   id : BIGINT
+   account_number : TEXT
+   currency : TEXT
+ }
+ class CustomerFinancialProfile <<table>> {
+   client_id : BIGINT
+   monthly_net_income_cents : BIGINT
+   monthly_obligations_cents : BIGINT
+   evidence_reference : TEXT
+   verified_by : BIGINT
+ }
+ class AdvantageMerchant <<table>> {
+   id : BIGINT
+   merchant_code : TEXT
+   settlement_account_id : BIGINT
+   status : TEXT
+ }
+ class AdvantageOffer <<table>> {
+   id : BIGINT
+   merchant_id : BIGINT
+   offer_code : TEXT
+   cash_price_cents : BIGINT
+   total_repayment_cents : BIGINT
+   installment_count : INTEGER
+   status : TEXT
+ }
+ class AdvantageApplication <<table>> {
+   id : BIGINT
+   offer_id : BIGINT
+   client_id : BIGINT
+   status : TEXT
+ }
+ class AdvantageContract <<table>> {
+   id : BIGINT
+   application_id : BIGINT
+   client_id : BIGINT
+   merchant_id : BIGINT
+   principal_cents : BIGINT
+   total_repayment_cents : BIGINT
+   status : TEXT
+ }
+ class AdvantageInstallment <<table>> {
+   id : BIGINT
+   contract_id : BIGINT
+   installment_number : INTEGER
+   amount_cents : BIGINT
+   paid_cents : BIGINT
+   status : TEXT
+ }
+
+ Client "1" -- "0..1" CustomerFinancialProfile : verified financial profile
+ User "1" -- "0..*" CustomerFinancialProfile : verified_by
+ Account "1" -- "0..*" AdvantageMerchant : settlement_account_id
+ AdvantageMerchant "1" -- "0..*" AdvantageOffer : merchant_id
+ User "1" -- "0..*" AdvantageOffer : created_by
+ AdvantageOffer "1" -- "0..*" AdvantageApplication : offer_id
+ Client "1" -- "0..*" AdvantageApplication : client_id
+ User "0..1" -- "0..*" AdvantageApplication : reviewed_by
+ AdvantageApplication "1" -- "0..1" AdvantageContract : unique application_id
+ Client "1" -- "0..*" AdvantageContract : client_id
+ AdvantageMerchant "1" -- "0..*" AdvantageContract : merchant_id
+ AdvantageContract "1" *-- "1..*" AdvantageInstallment : installment schedule
+
+ note bottom of AdvantageContract
+   The contract snapshots the accepted offer's financial terms.
+   Installment due amounts and collected amounts are separate values.
+ end note
+@enduml

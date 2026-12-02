@@ -1,0 +1,367 @@
+@startuml SEREVA_DATABASE_ERD_ADVANTAGE
+title SEREVA BANK — SEREVA Advantage database ERD
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam entity { BackgroundColor #F8FAFC BorderColor #334155 FontColor #0F172A }
+left to right direction
+package "SEREVA Advantage" {
+entity "advantage_applications" as advantage_applications {
+  id : INTEGER [NOT NULL] <<PK>>
+  reference : TEXT [NOT NULL] <<UK>>
+  offer_id : INTEGER [NOT NULL] <<FK>>
+  client_id : INTEGER [NOT NULL] <<FK>>
+  status : TEXT [NOT NULL] DEFAULT 'SUBMITTED'
+  eligibility_snapshot : TEXT [NOT NULL]
+  reviewed_by : INTEGER [NULL] <<FK>>
+  review_note : TEXT [NOT NULL] DEFAULT ''
+  created_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+  reviewed_at : TEXT [NULL]
+  accepted_at : TEXT [NULL]
+}
+note right of advantage_applications
+  UNIQUE(offer_id, client_id)
+end note
+entity "advantage_collection_attempts" as advantage_collection_attempts {
+  id : INTEGER [NOT NULL] <<PK>>
+  run_reference : TEXT [NOT NULL]
+  contract_id : INTEGER [NOT NULL] <<FK>>
+  installment_id : INTEGER [NOT NULL] <<FK>>
+  mandate_id : INTEGER [NOT NULL] <<FK>>
+  attempt_number : INTEGER [NOT NULL]
+  amount_cents : INTEGER [NOT NULL]
+  currency : TEXT [NOT NULL] DEFAULT 'DZD'
+  status : TEXT [NOT NULL]
+  failure_code : TEXT [NOT NULL] DEFAULT ''
+  failure_message : TEXT [NOT NULL] DEFAULT ''
+  retry_after : TEXT [NULL]
+  idempotency_key : TEXT [NOT NULL] <<UK>>
+  servicing_operation_id : INTEGER [NULL] <<FK>>
+  transaction_id : INTEGER [NULL] <<FK>>
+  triggered_by_user_id : INTEGER [NOT NULL] <<FK>>
+  created_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+}
+note right of advantage_collection_attempts
+  UNIQUE(installment_id, attempt_number)
+end note
+entity "advantage_collection_mandates" as advantage_collection_mandates {
+  id : INTEGER [NOT NULL] <<PK>>
+  contract_id : INTEGER [NOT NULL] <<FK, UK>>
+  client_id : INTEGER [NOT NULL] <<FK>>
+  source_account_id : INTEGER [NOT NULL] <<FK>>
+  status : TEXT [NOT NULL] DEFAULT 'ACTIVE'
+  maximum_amount_cents : INTEGER [NOT NULL]
+  currency : TEXT [NOT NULL] DEFAULT 'DZD'
+  consent_version : TEXT [NOT NULL]
+  consent_text_snapshot : TEXT [NOT NULL]
+  consent_hash : TEXT [NOT NULL]
+  idempotency_key : TEXT [NOT NULL] <<UK>>
+  request_hash : TEXT [NOT NULL]
+  result_payload : TEXT [NOT NULL]
+  created_by_user_id : INTEGER [NOT NULL] <<FK>>
+  consented_at : TEXT [NOT NULL]
+  expires_at : TEXT [NOT NULL]
+  revoked_at : TEXT [NULL]
+  revocation_reason : TEXT [NOT NULL] DEFAULT ''
+  created_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+}
+entity "advantage_collection_runs" as advantage_collection_runs {
+  id : INTEGER [NOT NULL] <<PK>>
+  run_reference : TEXT [NOT NULL] <<UK>>
+  run_date : TEXT [NOT NULL]
+  idempotency_key : TEXT [NOT NULL] <<UK>>
+  request_hash : TEXT [NOT NULL]
+  actor_user_id : INTEGER [NOT NULL] <<FK>>
+  considered_count : INTEGER [NOT NULL] DEFAULT 0
+  attempted_count : INTEGER [NOT NULL] DEFAULT 0
+  success_count : INTEGER [NOT NULL] DEFAULT 0
+  failure_count : INTEGER [NOT NULL] DEFAULT 0
+  skipped_count : INTEGER [NOT NULL] DEFAULT 0
+  result_payload : TEXT [NOT NULL]
+  created_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+}
+entity "advantage_collection_schedules" as advantage_collection_schedules {
+  id : INTEGER [NOT NULL] <<PK>>
+  enabled : INTEGER [NOT NULL] DEFAULT 0
+  run_hour_utc : INTEGER [NOT NULL] DEFAULT 8
+  scheduled_by_user_id : INTEGER [NULL] <<FK>>
+  created_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+  updated_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+}
+entity "advantage_collection_worker_jobs" as advantage_collection_worker_jobs {
+  id : INTEGER [NOT NULL] <<PK>>
+  job_type : TEXT [NOT NULL]
+  run_date : TEXT [NOT NULL]
+  status : TEXT [NOT NULL] DEFAULT 'QUEUED'
+  idempotency_key : TEXT [NOT NULL] <<UK>>
+  actor_user_id : INTEGER [NOT NULL] <<FK>>
+  attempts : INTEGER [NOT NULL] DEFAULT 0
+  lease_token : TEXT [NOT NULL] DEFAULT ''
+  lease_expires_at : TEXT [NULL]
+  next_attempt_at : TEXT [NULL]
+  result_payload : TEXT [NOT NULL] DEFAULT ''
+  last_error : TEXT [NOT NULL] DEFAULT ''
+  created_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+  updated_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+  started_at : TEXT [NULL]
+  completed_at : TEXT [NULL]
+}
+note right of advantage_collection_worker_jobs
+  UNIQUE(job_type, run_date)
+end note
+entity "advantage_contracts" as advantage_contracts {
+  id : INTEGER [NOT NULL] <<PK>>
+  contract_number : TEXT [NOT NULL] <<UK>>
+  application_id : INTEGER [NOT NULL] <<FK, UK>>
+  client_id : INTEGER [NOT NULL] <<FK>>
+  merchant_id : INTEGER [NOT NULL] <<FK>>
+  currency : TEXT [NOT NULL] DEFAULT 'DZD'
+  cash_price_cents : INTEGER [NOT NULL]
+  promotional_price_cents : INTEGER [NOT NULL]
+  down_payment_cents : INTEGER [NOT NULL]
+  principal_cents : INTEGER [NOT NULL]
+  total_repayment_cents : INTEGER [NOT NULL]
+  installment_count : INTEGER [NOT NULL]
+  status : TEXT [NOT NULL] DEFAULT 'ACTIVE'
+  accepted_at : TEXT [NOT NULL]
+  created_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+  servicing_status : TEXT [NOT NULL] DEFAULT 'READY_TO_DISBURSE'
+  down_payment_confirmed_at : TEXT [NULL]
+  down_payment_reference : TEXT [NULL]
+  disbursed_at : TEXT [NULL]
+  disbursement_reference : TEXT [NULL]
+}
+entity "advantage_events" as advantage_events {
+  id : INTEGER [NOT NULL] <<PK>>
+  entity_type : TEXT [NOT NULL]
+  entity_id : INTEGER [NOT NULL]
+  actor_user_id : INTEGER [NULL] <<FK>>
+  event_type : TEXT [NOT NULL]
+  details : TEXT [NOT NULL] DEFAULT ''
+  created_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+}
+entity "advantage_installments" as advantage_installments {
+  id : INTEGER [NOT NULL] <<PK>>
+  contract_id : INTEGER [NOT NULL] <<FK>>
+  installment_number : INTEGER [NOT NULL]
+  due_at : TEXT [NOT NULL]
+  amount_cents : INTEGER [NOT NULL]
+  paid_cents : INTEGER [NOT NULL] DEFAULT 0
+  status : TEXT [NOT NULL] DEFAULT 'DUE'
+}
+note right of advantage_installments
+  UNIQUE(contract_id, installment_number)
+end note
+entity "advantage_merchants" as advantage_merchants {
+  id : INTEGER [NOT NULL] <<PK>>
+  merchant_code : TEXT [NOT NULL] <<UK>>
+  legal_name : TEXT [NOT NULL]
+  registration_reference : TEXT [NOT NULL]
+  settlement_account_id : INTEGER [NOT NULL] <<FK>>
+  status : TEXT [NOT NULL] DEFAULT 'PENDING'
+  created_by : INTEGER [NOT NULL] <<FK>>
+  created_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+  verified_by : INTEGER [NULL] <<FK>>
+  verified_at : TEXT [NULL]
+  settlement_account_evidence_reference : TEXT [NOT NULL] DEFAULT ''
+}
+entity "advantage_offers" as advantage_offers {
+  id : INTEGER [NOT NULL] <<PK>>
+  offer_code : TEXT [NOT NULL] <<UK>>
+  title : TEXT [NOT NULL]
+  description : TEXT [NOT NULL] DEFAULT ''
+  merchant_id : INTEGER [NOT NULL] <<FK>>
+  product_name : TEXT [NOT NULL]
+  currency : TEXT [NOT NULL] DEFAULT 'DZD'
+  cash_price_cents : INTEGER [NOT NULL]
+  promotional_price_cents : INTEGER [NOT NULL]
+  down_payment_cents : INTEGER [NOT NULL] DEFAULT 0
+  total_repayment_cents : INTEGER [NOT NULL]
+  installment_count : INTEGER [NOT NULL]
+  first_due_days : INTEGER [NOT NULL] DEFAULT 30
+  minimum_tenure_months : INTEGER [NOT NULL] DEFAULT 0
+  minimum_income_cents : INTEGER [NOT NULL] DEFAULT 0
+  maximum_debt_ratio_bps : INTEGER [NOT NULL] DEFAULT 3500
+  status : TEXT [NOT NULL] DEFAULT 'DRAFT'
+  published_at : TEXT [NULL]
+  expires_at : TEXT [NULL]
+  created_by : INTEGER [NOT NULL] <<FK>>
+  created_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+}
+entity "advantage_payment_provider_events" as advantage_payment_provider_events {
+  id : INTEGER [NOT NULL] <<PK>>
+  provider_code : TEXT [NOT NULL]
+  provider_event_id : TEXT [NOT NULL]
+  event_type : TEXT [NOT NULL]
+  payload_hash : TEXT [NOT NULL]
+  signature_algorithm : TEXT [NOT NULL] DEFAULT 'HMAC-SHA256'
+  processing_status : TEXT [NOT NULL] DEFAULT 'RECEIVED'
+  received_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+  processed_at : TEXT [NULL]
+}
+note right of advantage_payment_provider_events
+  UNIQUE(provider_code, provider_event_id)
+end note
+entity "advantage_repayment_allocations" as advantage_repayment_allocations {
+  id : INTEGER [NOT NULL] <<PK>>
+  operation_id : INTEGER [NOT NULL] <<FK>>
+  installment_id : INTEGER [NOT NULL] <<FK>>
+  amount_cents : INTEGER [NOT NULL]
+  created_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+}
+note right of advantage_repayment_allocations
+  UNIQUE(operation_id, installment_id)
+end note
+entity "advantage_repayment_reversal_allocations" as advantage_repayment_reversal_allocations {
+  id : INTEGER [NOT NULL] <<PK>>
+  reversal_id : INTEGER [NOT NULL] <<FK>>
+  installment_id : INTEGER [NOT NULL] <<FK>>
+  amount_cents : INTEGER [NOT NULL]
+  created_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+}
+note right of advantage_repayment_reversal_allocations
+  UNIQUE(reversal_id, installment_id)
+end note
+entity "advantage_repayment_reversal_entries" as advantage_repayment_reversal_entries {
+  id : INTEGER [NOT NULL] <<PK>>
+  journal_id : INTEGER [NOT NULL] <<FK>>
+  account_code : TEXT [NOT NULL]
+  side : TEXT [NOT NULL]
+  amount_cents : INTEGER [NOT NULL]
+  created_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+}
+entity "advantage_repayment_reversal_journals" as advantage_repayment_reversal_journals {
+  id : INTEGER [NOT NULL] <<PK>>
+  reversal_id : INTEGER [NOT NULL] <<FK, UK>>
+  contract_id : INTEGER [NOT NULL] <<FK>>
+  reference : TEXT [NOT NULL] <<UK>>
+  currency : TEXT [NOT NULL] DEFAULT 'DZD'
+  created_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+}
+entity "advantage_repayment_reversals" as advantage_repayment_reversals {
+  id : INTEGER [NOT NULL] <<PK>>
+  original_operation_id : INTEGER [NOT NULL] <<FK, UK>>
+  contract_id : INTEGER [NOT NULL] <<FK>>
+  amount_cents : INTEGER [NOT NULL]
+  reason : TEXT [NOT NULL]
+  reference : TEXT [NOT NULL] <<UK>>
+  idempotency_key : TEXT [NOT NULL] <<UK>>
+  request_hash : TEXT [NOT NULL]
+  transaction_id : INTEGER [NOT NULL] <<FK>>
+  actor_user_id : INTEGER [NOT NULL] <<FK>>
+  result_payload : TEXT [NOT NULL]
+  created_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+}
+entity "advantage_servicing_entries" as advantage_servicing_entries {
+  id : INTEGER [NOT NULL] <<PK>>
+  journal_id : INTEGER [NOT NULL] <<FK>>
+  account_code : TEXT [NOT NULL]
+  side : TEXT [NOT NULL]
+  amount_cents : INTEGER [NOT NULL]
+  created_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+}
+entity "advantage_servicing_journals" as advantage_servicing_journals {
+  id : INTEGER [NOT NULL] <<PK>>
+  operation_id : INTEGER [NOT NULL] <<FK, UK>>
+  contract_id : INTEGER [NOT NULL] <<FK>>
+  reference : TEXT [NOT NULL] <<UK>>
+  currency : TEXT [NOT NULL] DEFAULT 'DZD'
+  created_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+}
+entity "advantage_servicing_operations" as advantage_servicing_operations {
+  id : INTEGER [NOT NULL] <<PK>>
+  contract_id : INTEGER [NOT NULL] <<FK>>
+  operation_type : TEXT [NOT NULL]
+  amount_cents : INTEGER [NOT NULL]
+  currency : TEXT [NOT NULL] DEFAULT 'DZD'
+  reference : TEXT [NOT NULL] <<UK>>
+  external_reference : TEXT [NOT NULL] DEFAULT '' <<UK>>
+  idempotency_key : TEXT [NOT NULL] <<UK>>
+  request_hash : TEXT [NOT NULL]
+  source_account_id : INTEGER [NULL] <<FK>>
+  actor_user_id : INTEGER [NOT NULL] <<FK>>
+  created_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+}
+entity "advantage_servicing_results" as advantage_servicing_results {
+  id : INTEGER [NOT NULL] <<PK>>
+  operation_id : INTEGER [NOT NULL] <<FK, UK>>
+  result_payload : TEXT [NOT NULL]
+  created_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+}
+entity "advantage_statement_batch_results" as advantage_statement_batch_results {
+  id : INTEGER [NOT NULL] <<PK>>
+  batch_id : INTEGER [NOT NULL] <<FK, UK>>
+  result_payload : TEXT [NOT NULL]
+  created_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+}
+entity "advantage_statement_batches" as advantage_statement_batches {
+  id : INTEGER [NOT NULL] <<PK>>
+  batch_reference : TEXT [NOT NULL] <<UK>>
+  source_name : TEXT [NOT NULL]
+  statement_date : TEXT [NOT NULL]
+  idempotency_key : TEXT [NOT NULL] <<UK>>
+  request_hash : TEXT [NOT NULL]
+  actor_user_id : INTEGER [NOT NULL] <<FK>>
+  line_count : INTEGER [NOT NULL]
+  matched_count : INTEGER [NOT NULL] DEFAULT 0
+  exception_count : INTEGER [NOT NULL] DEFAULT 0
+  created_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+}
+entity "advantage_statement_lines" as advantage_statement_lines {
+  id : INTEGER [NOT NULL] <<PK>>
+  batch_id : INTEGER [NOT NULL] <<FK>>
+  line_number : INTEGER [NOT NULL]
+  line_reference : TEXT [NOT NULL]
+  external_reference : TEXT [NOT NULL]
+  amount_cents : INTEGER [NOT NULL]
+  currency : TEXT [NOT NULL]
+  posted_at : TEXT [NOT NULL]
+  description : TEXT [NOT NULL] DEFAULT ''
+  match_status : TEXT [NOT NULL]
+  servicing_operation_id : INTEGER [NULL] <<FK, UK>>
+  created_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+}
+note right of advantage_statement_lines
+  UNIQUE(batch_id, line_number)
+  UNIQUE(batch_id, line_reference)
+end note
+entity "customer_financial_profiles" as customer_financial_profiles {
+  client_id : INTEGER [NOT NULL] <<PK, FK>>
+  monthly_net_income_cents : INTEGER [NOT NULL]
+  monthly_obligations_cents : INTEGER [NOT NULL] DEFAULT 0
+  evidence_reference : TEXT [NOT NULL]
+  verified_by : INTEGER [NOT NULL] <<FK>>
+  verified_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+  review_note : TEXT [NOT NULL] DEFAULT ''
+}
+}
+advantage_applications ||--o| advantage_contracts : "application_id"
+advantage_collection_mandates ||--o{ advantage_collection_attempts : "mandate_id"
+advantage_contracts ||--o{ advantage_collection_attempts : "contract_id"
+advantage_contracts ||--o| advantage_collection_mandates : "contract_id"
+advantage_contracts ||--o{ advantage_installments : "contract_id"
+advantage_contracts ||--o{ advantage_repayment_reversal_journals : "contract_id"
+advantage_contracts ||--o{ advantage_repayment_reversals : "contract_id"
+advantage_contracts ||--o{ advantage_servicing_journals : "contract_id"
+advantage_contracts ||--o{ advantage_servicing_operations : "contract_id"
+advantage_installments ||--o{ advantage_collection_attempts : "installment_id"
+advantage_installments ||--o{ advantage_repayment_allocations : "installment_id"
+advantage_installments ||--o{ advantage_repayment_reversal_allocations : "installment_id"
+advantage_merchants ||--o{ advantage_contracts : "merchant_id"
+advantage_merchants ||--o{ advantage_offers : "merchant_id"
+advantage_offers ||--o{ advantage_applications : "offer_id"
+advantage_repayment_reversal_journals ||--o{ advantage_repayment_reversal_entries : "journal_id"
+advantage_repayment_reversals ||--o{ advantage_repayment_reversal_allocations : "reversal_id"
+advantage_repayment_reversals ||--o| advantage_repayment_reversal_journals : "reversal_id"
+advantage_servicing_journals ||--o{ advantage_servicing_entries : "journal_id"
+advantage_servicing_operations o|--o{ advantage_collection_attempts : "servicing_operation_id"
+advantage_servicing_operations ||--o{ advantage_repayment_allocations : "operation_id"
+advantage_servicing_operations ||--o| advantage_repayment_reversals : "original_operation_id"
+advantage_servicing_operations ||--o| advantage_servicing_journals : "operation_id"
+advantage_servicing_operations ||--o| advantage_servicing_results : "operation_id"
+advantage_servicing_operations o|--o| advantage_statement_lines : "servicing_operation_id"
+advantage_statement_batches ||--o| advantage_statement_batch_results : "batch_id"
+advantage_statement_batches ||--o{ advantage_statement_lines : "batch_id"
+note bottom: Cross-domain references are shown in the full database-erd.puml.
+@enduml

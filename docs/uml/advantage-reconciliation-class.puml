@@ -1,0 +1,77 @@
+@startuml SEREVA_ADVANTAGE_RECONCILIATION_CLASS
+ title SEREVA BANK — Advantage Reconciliation and Automation Classes
+ left to right direction
+ skinparam classAttributeIconSize 0
+ skinparam linetype ortho
+ skinparam shadowing false
+ skinparam packageStyle rectangle
+ skinparam class { BackgroundColor #F8FAFC BorderColor #334155 FontColor #0F172A }
+
+ class User <<table>> {
+   id : BIGINT
+   role : TEXT
+ }
+ class AdvantageServicingOperation <<table>> {
+   id : BIGINT
+   contract_id : BIGINT
+   operation_type : TEXT
+   amount_cents : BIGINT
+   reference : TEXT
+ }
+ class AdvantageStatementBatch <<table>> {
+   id : BIGINT
+   batch_reference : TEXT
+   source_name : TEXT
+   statement_date : TEXT
+   actor_user_id : BIGINT
+   line_count : INTEGER
+ }
+ class AdvantageStatementLine <<table>> {
+   id : BIGINT
+   batch_id : BIGINT
+   line_number : INTEGER
+   line_reference : TEXT
+   amount_cents : BIGINT
+   currency : TEXT
+   match_status : TEXT
+   servicing_operation_id : BIGINT?
+ }
+ class AdvantageStatementBatchResult <<table>> {
+   id : BIGINT
+   batch_id : BIGINT
+   result_payload : TEXT
+ }
+ class AdvantageCollectionSchedule <<table>> {
+   id : BIGINT
+   enabled : BOOLEAN
+   run_hour_utc : INTEGER
+   scheduled_by_user_id : BIGINT?
+ }
+ class AdvantageCollectionWorkerJob <<table>> {
+   id : BIGINT
+   job_type : TEXT
+   run_date : TEXT
+   status : TEXT
+   lease_expires_at : TEXT?
+ }
+ class AdvantagePaymentProviderEvent <<table>> {
+   id : BIGINT
+   provider_code : TEXT
+   provider_event_id : TEXT
+   event_type : TEXT
+   payload_hash : TEXT
+   processing_status : TEXT
+ }
+
+ User "1" -- "0..*" AdvantageStatementBatch : actor_user_id
+ AdvantageStatementBatch "1" *-- "0..*" AdvantageStatementLine
+ AdvantageStatementBatch "1" *-- "0..1" AdvantageStatementBatchResult : unique batch_id
+ AdvantageServicingOperation "0..1" -- "0..1" AdvantageStatementLine : unique servicing_operation_id
+ User "0..1" -- "0..1" AdvantageCollectionSchedule : scheduled_by_user_id
+ User "1" -- "0..*" AdvantageCollectionWorkerJob : actor_user_id
+
+ note bottom of AdvantagePaymentProviderEvent
+   Signed provider events store identifiers, signature metadata and payload hashes.
+   They are evidence records only and never settle a payment or alter a balance.
+ end note
+@enduml

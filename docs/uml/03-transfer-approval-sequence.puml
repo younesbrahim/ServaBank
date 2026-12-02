@@ -1,0 +1,44 @@
+@startuml SEREVA_TRANSFER_APPROVAL_SEQUENCE
+ title SEREVA BANK — Transfer Request and Approval Sequence
+ autonumber
+ actor Customer
+ participant "React Web Client" as UI
+ participant "FastAPI API" as API
+ participant "Transfer / Approval Service" as Service
+ database "PostgreSQL" as DB
+ actor "Authorized Staff" as Staff
+ Customer -> UI : Enter destination and amount
+ UI -> API : POST transfer request + session
+ API -> Service : authenticate, authorize, validate
+ Service -> DB : begin transaction
+ Service -> DB : verify ownership, status, currency,
+balance, limits and idempotency
+ alt validation fails
+  Service -> DB : rollback
+  Service --> API : validation error
+  API --> UI : error response
+ else valid request
+  Service -> DB : insert pending approval request
+  Service -> DB : commit
+  Service --> API : request reference / pending
+  API --> UI : pending status
+  Staff -> UI : Review request
+  UI -> API : POST approve / reject
+  API -> Service : authorize reviewer + maker-checker
+  Service -> DB : begin transaction; lock request/accounts
+  alt approved and all posting checks pass
+   Service -> DB : debit + credit ledger entries
+   Service -> DB : update account balances + transaction + audit
+   Service -> DB : commit
+   Service --> API : posted
+  else rejected or posting check fails
+   Service -> DB : record decision / rollback posting
+   Service --> API : rejected / conflict
+  end
+  API --> UI : final status
+ end
+ note over DB
+  Money is stored as integer minor units.
+  Posted journal entries must balance.
+ end note
+@enduml

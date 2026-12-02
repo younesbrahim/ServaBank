@@ -1,0 +1,47 @@
+@startuml SEREVA_USE_CASE_WORKERS
+ title SEREVA BANK — Background Workers and Webhook Evidence
+ left to right direction
+ skinparam packageStyle rectangle
+ skinparam shadowing false
+ skinparam actorStyle awesome
+ skinparam usecase { BackgroundColor #F8FAFC BorderColor #334155 FontColor #0F172A }
+
+ actor "Collections Worker" as CollectionWorker
+ actor "Payment Provider" as Provider
+ rectangle "SEREVA BANK — Worker and Evidence Boundary" {
+   package "Advantage collections" {
+     usecase "Claim leased collection job\nand invoke private API" as ClaimJob
+     usecase "Execute customer-mandated\ninternal collection" as Collect
+     usecase "Validate mandate, due amount,\naccount ownership and retry window" as CollectionGuards
+     usecase "Post balanced internal\nledger journal" as Ledger
+   }
+   package "Webhook evidence" {
+     usecase "Verify signed webhook\nand store event evidence" as Webhook
+     usecase "Verify HMAC signature" as HMAC
+     usecase "Persist payload hash\nand reject replay" as Replay
+   }
+   package "Service controls" {
+     usecase "Authenticate worker\nservice token" as WorkerAuth
+     usecase "Append audit event" as Audit
+   }
+ }
+ CollectionWorker --> ClaimJob
+ Provider --> Webhook
+ ClaimJob ..> WorkerAuth : <<include>>
+ ClaimJob ..> Collect : <<include>>
+ Collect ..> CollectionGuards : <<include>>
+ Ledger ..> Collect : <<extend>>\n[only when collection succeeds]
+ Collect ..> Audit : <<include>>
+ Webhook ..> HMAC : <<include>>
+ Webhook ..> Replay : <<include>>
+
+ note bottom of Collect
+   The worker never posts directly to the ledger. It invokes the
+   authenticated API, which applies customer consent, idempotency,
+   balance checks, retries and accounting safeguards.
+ end note
+ note bottom of Webhook
+   Webhook intake stores signed event evidence only.
+   It is not a payment or settlement integration.
+ end note
+@enduml

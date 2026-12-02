@@ -1,0 +1,40 @@
+@startuml SEREVA_USE_CASE_ADMIN
+ title SEREVA BANK — System Administrator Use Cases
+ left to right direction
+ skinparam packageStyle rectangle
+ skinparam shadowing false
+ skinparam actorStyle awesome
+ skinparam usecase { BackgroundColor #F8FAFC BorderColor #334155 FontColor #0F172A }
+ actor Administrator as Admin
+ rectangle "SEREVA BANK — System Administration" {
+   package "Administration" {
+     usecase "Manage users and branches" as UsersBranches
+     usecase "Manage merchants and Advantage offers" as Offers
+     usecase "Confirm down payment and disburse\nfinancing contract" as Disburse
+     usecase "Monitor audit, security, backups\nand reconciliation" as Monitor
+     usecase "Configure collection schedule" as Schedule
+   }
+   package "Controls" {
+     usecase "Validate administrator privileges" as Authorize
+     usecase "Consume fresh step-up MFA" as MFA
+     usecase "Post balanced Advantage\nservicing journal" as AdvantageJournal
+     usecase "Append audit event" as Audit
+   }
+ }
+ Admin --> UsersBranches
+ Admin --> Offers
+ Admin --> Disburse
+ Admin --> Monitor
+ Admin --> Schedule
+ UsersBranches ..> Authorize : <<include>>
+ Offers ..> Authorize : <<include>>
+ Disburse ..> Authorize : <<include>>
+ Disburse ..> MFA : <<include>>
+ Disburse ..> AdvantageJournal : <<include>>
+ Disburse ..> Audit : <<include>>
+ Schedule ..> Authorize : <<include>>
+ note bottom of Disburse
+   Down-payment evidence and disbursement are internal workflow records.
+   No external payment rail is invoked by this use case.
+ end note
+@enduml

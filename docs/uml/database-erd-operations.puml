@@ -1,0 +1,93 @@
+@startuml SEREVA_DATABASE_ERD_OPERATIONS
+title SEREVA BANK — Customer operations database ERD
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam entity { BackgroundColor #F8FAFC BorderColor #334155 FontColor #0F172A }
+left to right direction
+package "Customer operations" {
+entity "cash_movements" as cash_movements {
+  id : INTEGER [NOT NULL] <<PK>>
+  session_id : INTEGER [NOT NULL] <<FK>>
+  transaction_id : INTEGER [NOT NULL] <<FK, UK>>
+  movement_type : TEXT [NOT NULL]
+  direction : TEXT [NOT NULL]
+  amount_cents : INTEGER [NOT NULL]
+  created_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+  currency : TEXT [NOT NULL] DEFAULT 'DZD'
+}
+entity "cash_sessions" as cash_sessions {
+  id : INTEGER [NOT NULL] <<PK>>
+  teller_user_id : INTEGER [NOT NULL] <<FK>>
+  branch_id : INTEGER [NOT NULL] <<FK>>
+  session_date : TEXT [NOT NULL]
+  opening_amount_cents : INTEGER [NOT NULL]
+  expected_amount_cents : INTEGER [NOT NULL]
+  actual_amount_cents : INTEGER [NULL]
+  variance_amount_cents : INTEGER [NULL]
+  status : TEXT [NOT NULL] DEFAULT 'OPEN'
+  opened_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+  closed_at : TEXT [NULL]
+  closing_note : TEXT [NOT NULL] DEFAULT ''
+  currency : TEXT [NOT NULL] DEFAULT 'DZD'
+}
+note right of cash_sessions
+  UNIQUE(teller_user_id, currency) [partial index]
+end note
+entity "customer_service_request_events" as customer_service_request_events {
+  id : INTEGER [NOT NULL] <<PK>>
+  request_id : INTEGER [NOT NULL] <<FK>>
+  actor_user_id : INTEGER [NULL] <<FK>>
+  event_type : TEXT [NOT NULL]
+  from_value : TEXT [NOT NULL] DEFAULT ''
+  to_value : TEXT [NOT NULL] DEFAULT ''
+  created_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+}
+entity "customer_service_request_messages" as customer_service_request_messages {
+  id : INTEGER [NOT NULL] <<PK>>
+  request_id : INTEGER [NOT NULL] <<FK>>
+  author_user_id : INTEGER [NOT NULL] <<FK>>
+  message : TEXT [NOT NULL]
+  created_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+}
+entity "customer_service_requests" as customer_service_requests {
+  id : INTEGER [NOT NULL] <<PK>>
+  reference : TEXT [NOT NULL] <<UK>>
+  client_id : INTEGER [NOT NULL] <<FK>>
+  branch_id : INTEGER [NULL] <<FK>>
+  submitted_by : INTEGER [NOT NULL] <<FK>>
+  request_type : TEXT [NOT NULL]
+  account_id : INTEGER [NULL] <<FK>>
+  subject : TEXT [NOT NULL]
+  description : TEXT [NOT NULL] DEFAULT ''
+  status : TEXT [NOT NULL] DEFAULT 'OPEN'
+  handled_by : INTEGER [NULL] <<FK>>
+  response : TEXT [NOT NULL] DEFAULT ''
+  created_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+  updated_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+  assigned_to : INTEGER [NULL] <<FK>>
+  priority : TEXT [NOT NULL] DEFAULT 'NORMAL'
+  assigned_at : TEXT [NULL]
+  first_response_due_at : TEXT [NULL]
+  resolution_due_at : TEXT [NULL]
+  first_response_at : TEXT [NULL]
+  resolved_at : TEXT [NULL]
+}
+entity "notifications" as notifications {
+  id : INTEGER [NOT NULL] <<PK>>
+  user_id : INTEGER [NOT NULL] <<FK>>
+  category : TEXT [NOT NULL]
+  title : TEXT [NOT NULL]
+  message : TEXT [NOT NULL]
+  entity_type : TEXT [NOT NULL] DEFAULT ''
+  entity_id : INTEGER [NULL]
+  read_at : TEXT [NULL]
+  created_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+}
+}
+cash_sessions ||--o{ cash_movements : "session_id"
+customer_service_requests ||--o{ customer_service_request_events : "request_id"
+customer_service_requests ||--o{ customer_service_request_messages : "request_id"
+note bottom: Cross-domain references are shown in the full database-erd.puml.
+@enduml

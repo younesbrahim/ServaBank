@@ -1,0 +1,197 @@
+@startuml SEREVA_DATABASE_ERD_CORE
+title SEREVA BANK — Core banking database ERD
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam entity { BackgroundColor #F8FAFC BorderColor #334155 FontColor #0F172A }
+left to right direction
+package "Core banking" {
+entity "accounts" as accounts {
+  id : INTEGER [NOT NULL] <<PK>>
+  account_number : TEXT [NOT NULL] <<UK>>
+  client_id : INTEGER [NOT NULL] <<FK>>
+  account_type : TEXT [NOT NULL]
+  balance_cents : INTEGER [NOT NULL] DEFAULT 0
+  currency : TEXT [NOT NULL] DEFAULT 'DZD'
+  status : TEXT [NOT NULL] DEFAULT 'ACTIVE'
+  created_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+  version : INTEGER [NOT NULL] DEFAULT 0
+  branch_id : INTEGER [NULL] <<FK>>
+}
+entity "approval_requests" as approval_requests {
+  id : INTEGER [NOT NULL] <<PK>>
+  reference : TEXT [NOT NULL] <<UK>>
+  request_type : TEXT [NOT NULL]
+  source_account_id : INTEGER [NOT NULL] <<FK>>
+  destination_account_id : INTEGER [NOT NULL] <<FK>>
+  amount_cents : INTEGER [NOT NULL]
+  description : TEXT [NOT NULL] DEFAULT ''
+  status : TEXT [NOT NULL] DEFAULT 'PENDING'
+  idempotency_key : TEXT [NOT NULL] <<UK>>
+  request_hash : TEXT [NOT NULL]
+  requested_by : INTEGER [NOT NULL] <<FK>>
+  reviewed_by : INTEGER [NULL] <<FK>>
+  review_note : TEXT [NOT NULL] DEFAULT ''
+  transaction_id : INTEGER [NULL] <<FK>>
+  created_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+  reviewed_at : TEXT [NULL]
+  currency : TEXT [NOT NULL] DEFAULT 'DZD'
+}
+entity "beneficiaries" as beneficiaries {
+  id : INTEGER [NOT NULL] <<PK>>
+  user_id : INTEGER [NOT NULL] <<FK>>
+  destination_account_id : INTEGER [NOT NULL] <<FK>>
+  nickname : TEXT [NOT NULL]
+  account_number : TEXT [NOT NULL]
+  holder_name_snapshot : TEXT [NOT NULL]
+  currency : TEXT [NOT NULL]
+  status : TEXT [NOT NULL] DEFAULT 'VERIFIED'
+  verified_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+  created_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+}
+note right of beneficiaries
+  UNIQUE(user_id, destination_account_id)
+end note
+entity "branches" as branches {
+  id : INTEGER [NOT NULL] <<PK>>
+  code : TEXT [NOT NULL] <<UK>>
+  name : TEXT [NOT NULL]
+  address : TEXT [NOT NULL] DEFAULT ''
+  active : INTEGER [NOT NULL] DEFAULT 1
+  created_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+}
+entity "clients" as clients {
+  id : INTEGER [NOT NULL] <<PK>>
+  customer_number : TEXT [NOT NULL] <<UK>>
+  first_name : TEXT [NOT NULL]
+  last_name : TEXT [NOT NULL]
+  email : TEXT [NOT NULL] <<UK>>
+  phone : TEXT [NOT NULL]
+  status : TEXT [NOT NULL] DEFAULT 'ACTIVE'
+  created_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+  branch_id : INTEGER [NULL] <<FK>>
+  email_verified_at : TEXT [NULL]
+}
+entity "fraud_alerts" as fraud_alerts {
+  id : INTEGER [NOT NULL] <<PK>>
+  reference : TEXT [NOT NULL] <<UK>>
+  user_id : INTEGER [NOT NULL] <<FK>>
+  approval_id : INTEGER [NULL] <<FK>>
+  score : INTEGER [NOT NULL]
+  risk_level : TEXT [NOT NULL]
+  reasons : TEXT [NOT NULL]
+  status : TEXT [NOT NULL] DEFAULT 'OPEN'
+  reviewed_by : INTEGER [NULL] <<FK>>
+  review_note : TEXT [NOT NULL] DEFAULT ''
+  created_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+  reviewed_at : TEXT [NULL]
+}
+entity "iso20022_outbox" as iso20022_outbox {
+  id : INTEGER [NOT NULL] <<PK>>
+  message_id : TEXT [NOT NULL] <<UK>>
+  approval_id : INTEGER [NOT NULL] <<FK, UK>>
+  message_type : TEXT [NOT NULL] DEFAULT 'pain.001.001.09'
+  payload_xml : TEXT [NOT NULL]
+  status : TEXT [NOT NULL] DEFAULT 'DRAFT'
+  created_by : INTEGER [NOT NULL] <<FK>>
+  created_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+  exported_at : TEXT [NULL]
+  provider_reference : TEXT [NULL]
+}
+entity "ledger_entries" as ledger_entries {
+  id : INTEGER [NOT NULL] <<PK>>
+  transaction_id : INTEGER [NOT NULL] <<FK>>
+  account_id : INTEGER [NULL] <<FK>>
+  ledger_account_code : TEXT [NOT NULL]
+  entry_side : TEXT [NOT NULL]
+  amount_cents : INTEGER [NOT NULL]
+  created_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+  currency : TEXT [NOT NULL] DEFAULT 'DZD'
+}
+entity "scheduled_transfers" as scheduled_transfers {
+  id : INTEGER [NOT NULL] <<PK>>
+  reference : TEXT [NOT NULL] <<UK>>
+  user_id : INTEGER [NOT NULL] <<FK>>
+  source_account_id : INTEGER [NOT NULL] <<FK>>
+  beneficiary_id : INTEGER [NOT NULL] <<FK>>
+  amount_cents : INTEGER [NOT NULL]
+  currency : TEXT [NOT NULL]
+  frequency : TEXT [NOT NULL]
+  next_run_at : TEXT [NOT NULL]
+  status : TEXT [NOT NULL] DEFAULT 'ACTIVE'
+  last_run_at : TEXT [NULL]
+  last_approval_id : INTEGER [NULL] <<FK>>
+  created_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+}
+entity "transactions" as transactions {
+  id : INTEGER [NOT NULL] <<PK>>
+  reference : TEXT [NOT NULL] <<UK>>
+  transaction_type : TEXT [NOT NULL]
+  source_account_id : INTEGER [NULL] <<FK>>
+  destination_account_id : INTEGER [NULL] <<FK>>
+  amount_cents : INTEGER [NOT NULL]
+  status : TEXT [NOT NULL]
+  description : TEXT [NOT NULL] DEFAULT ''
+  idempotency_key : TEXT [NULL] <<UK>>
+  request_hash : TEXT [NOT NULL] DEFAULT ''
+  created_by : INTEGER [NULL] <<FK>>
+  created_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+  currency : TEXT [NOT NULL] DEFAULT 'DZD'
+}
+entity "transfer_limits" as transfer_limits {
+  id : INTEGER [NOT NULL] <<PK>>
+  client_id : INTEGER [NOT NULL] <<FK>>
+  currency : TEXT [NOT NULL] DEFAULT 'DZD'
+  daily_limit_cents : INTEGER [NOT NULL] DEFAULT 50000000
+  monthly_limit_cents : INTEGER [NOT NULL] DEFAULT 300000000
+  updated_by : INTEGER [NULL] <<FK>>
+  updated_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+}
+note right of transfer_limits
+  UNIQUE(client_id, currency)
+end note
+entity "users" as users {
+  id : INTEGER [NOT NULL] <<PK>>
+  username : TEXT [NOT NULL] <<UK>>
+  password_hash : TEXT [NOT NULL]
+  role : TEXT [NOT NULL]
+  client_id : INTEGER [NULL] <<UK>>
+  active : INTEGER [NOT NULL] DEFAULT 1
+  branch_id : INTEGER [NULL] <<FK>>
+  mfa_enabled : INTEGER [NOT NULL] DEFAULT 0
+  mfa_secret : TEXT [NULL]
+  mfa_pending_secret : TEXT [NULL]
+  mfa_last_step : INTEGER [NOT NULL] DEFAULT 0
+}
+}
+accounts ||--o{ approval_requests : "destination_account_id"
+accounts ||--o{ approval_requests : "source_account_id"
+accounts ||--o{ beneficiaries : "destination_account_id"
+accounts o|--o{ ledger_entries : "account_id"
+accounts ||--o{ scheduled_transfers : "source_account_id"
+accounts o|--o{ transactions : "destination_account_id"
+accounts o|--o{ transactions : "source_account_id"
+approval_requests o|--o{ fraud_alerts : "approval_id"
+approval_requests ||--o| iso20022_outbox : "approval_id"
+approval_requests o|--o{ scheduled_transfers : "last_approval_id"
+beneficiaries ||--o{ scheduled_transfers : "beneficiary_id"
+branches o|--o{ accounts : "branch_id"
+branches o|--o{ clients : "branch_id"
+branches o|--o{ users : "branch_id"
+clients ||--o{ accounts : "client_id"
+clients ||--o{ transfer_limits : "client_id"
+clients o|--o| users : "client_id\nPostgreSQL FK / SQLite logical link"
+transactions o|--o{ approval_requests : "transaction_id"
+transactions ||--o{ ledger_entries : "transaction_id"
+users ||--o{ approval_requests : "requested_by"
+users o|--o{ approval_requests : "reviewed_by"
+users ||--o{ beneficiaries : "user_id"
+users o|--o{ fraud_alerts : "reviewed_by"
+users ||--o{ fraud_alerts : "user_id"
+users ||--o{ iso20022_outbox : "created_by"
+users ||--o{ scheduled_transfers : "user_id"
+users o|--o{ transactions : "created_by"
+users o|--o{ transfer_limits : "updated_by"
+note bottom: Cross-domain references are shown in the full database-erd.puml.
+@enduml

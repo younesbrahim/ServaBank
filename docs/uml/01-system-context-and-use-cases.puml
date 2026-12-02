@@ -1,0 +1,47 @@
+@startuml SEREVA_CONTEXT_USE_CASES
+ title SEREVA BANK 1.0.0 — System Context and Use Cases
+ left to right direction
+ skinparam shadowing false
+ skinparam packageStyle rectangle
+ actor Customer
+ actor Teller
+ actor Manager
+ actor Administrator as Admin
+ rectangle "SEREVA BANK Web System" {
+  usecase "Authenticate / manage session" as Auth
+  usecase "View own accounts and statements" as View
+  usecase "Submit transfer request" as Transfer
+  usecase "Manage beneficiaries and scheduled requests" as Beneficiary
+  usecase "Use customer support" as Support
+  usecase "View Advantage offers and applications" as Advantage
+  usecase "Open customer / account" as Open
+  usecase "Deposit / withdraw" as Cash
+  usecase "Review and approve requests" as Approve
+  usecase "Manage branch and staff" as Staff
+  usecase "Manage currency catalogue" as Currency
+  usecase "Monitor risk, audit and backups" as Monitor
+ }
+ Customer --> Auth
+ Customer --> View
+ Customer --> Transfer
+ Customer --> Beneficiary
+ Customer --> Support
+ Customer --> Advantage
+ Teller --> Auth
+ Teller --> Open
+ Teller --> Cash
+ Manager --> Auth
+ Manager --> Approve
+ Manager --> Monitor
+ Admin --> Auth
+ Admin --> Staff
+ Admin --> Currency
+ Admin --> Monitor
+ Admin --> Approve
+ note bottom of Transfer
+  A transfer request is not a debit. Authorized review and posting are separate.
+ end note
+ note bottom of Advantage
+  Financing and collection records are internal simulations; no external settlement.
+ end note
+@enduml

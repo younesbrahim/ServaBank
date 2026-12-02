@@ -1,0 +1,47 @@
+@startuml SEREVA_USE_CASE_MANAGER
+ title SEREVA BANK — Branch Manager and Approval Use Cases
+ left to right direction
+ skinparam packageStyle rectangle
+ skinparam shadowing false
+ skinparam actorStyle awesome
+ skinparam usecase { BackgroundColor #F8FAFC BorderColor #334155 FontColor #0F172A }
+ actor Manager
+ actor Administrator as Admin
+ rectangle "SEREVA BANK — Branch Management" {
+   package "Management workflows" {
+     usecase "Review and post transfer approval" as Approve
+     usecase "View branch reports" as Reports
+     usecase "Review risk alerts and exceptions" as Risk
+     usecase "Manage support queue and assignments" as Support
+     usecase "Verify customer income evidence" as VerifyIncome
+     usecase "Review financing applications" as ReviewFinancing
+   }
+   package "Controls" {
+     usecase "Validate staff role, branch\nand object scope" as Authorize
+     usecase "Post atomic balanced\ndouble-entry journal" as Ledger
+     usecase "Append audit event" as Audit
+   }
+ }
+ Manager --> Approve
+ Manager --> Reports
+ Manager --> Risk
+ Manager --> Support
+ Manager --> VerifyIncome
+ Manager --> ReviewFinancing
+ Admin --> Approve
+ Admin --> Reports
+ Admin --> Risk
+ Admin --> Support
+ Admin --> VerifyIncome
+ Admin --> ReviewFinancing
+ Approve ..> Authorize : <<include>>
+ Approve ..> Ledger : <<include>>
+ Approve ..> Audit : <<include>>
+ Support ..> Authorize : <<include>>
+ VerifyIncome ..> Authorize : <<include>>
+ ReviewFinancing ..> Authorize : <<include>>
+ note bottom of Approve
+   The requester cannot review their own transfer request.
+   Only an authorized reviewer can post the balanced transaction.
+ end note
+@enduml

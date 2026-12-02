@@ -1,0 +1,94 @@
+@startuml SEREVA_ADVANTAGE_COLLECTIONS_CLASS
+ title SEREVA BANK — Advantage Customer Mandates and Collection Classes
+ left to right direction
+ skinparam classAttributeIconSize 0
+ skinparam linetype ortho
+ skinparam shadowing false
+ skinparam packageStyle rectangle
+ skinparam class { BackgroundColor #F8FAFC BorderColor #334155 FontColor #0F172A }
+
+ class Client <<table>> {
+   id : BIGINT
+   customer_number : TEXT
+ }
+ class User <<table>> {
+   id : BIGINT
+   role : TEXT
+ }
+ class Account <<table>> {
+   id : BIGINT
+   account_number : TEXT
+   currency : TEXT
+ }
+ class Transaction <<table>> {
+   id : BIGINT
+   reference : TEXT
+   amount_cents : BIGINT
+   status : TEXT
+ }
+ class AdvantageContract <<table>> {
+   id : BIGINT
+   contract_number : TEXT
+   client_id : BIGINT
+   status : TEXT
+ }
+ class AdvantageInstallment <<table>> {
+   id : BIGINT
+   contract_id : BIGINT
+   installment_number : INTEGER
+   amount_cents : BIGINT
+   paid_cents : BIGINT
+   status : TEXT
+ }
+ class AdvantageServicingOperation <<table>> {
+   id : BIGINT
+   contract_id : BIGINT
+   operation_type : TEXT
+   amount_cents : BIGINT
+ }
+ class AdvantageCollectionMandate <<table>> {
+   id : BIGINT
+   contract_id : BIGINT
+   client_id : BIGINT
+   source_account_id : BIGINT
+   status : TEXT
+   consent_hash : TEXT
+ }
+ class AdvantageCollectionAttempt <<table>> {
+   id : BIGINT
+   run_reference : TEXT
+   contract_id : BIGINT
+   installment_id : BIGINT
+   mandate_id : BIGINT
+   servicing_operation_id : BIGINT?
+   transaction_id : BIGINT?
+   status : TEXT
+   idempotency_key : TEXT
+ }
+ class AdvantageCollectionRun <<table>> {
+   id : BIGINT
+   run_reference : TEXT
+   run_date : TEXT
+   idempotency_key : TEXT
+   actor_user_id : BIGINT
+ }
+
+ Client "1" -- "0..*" AdvantageCollectionMandate : client_id
+ AdvantageContract "1" -- "0..*" AdvantageCollectionMandate
+ Account "1" -- "0..*" AdvantageCollectionMandate : source_account_id
+ User "1" -- "0..*" AdvantageCollectionMandate : created_by_user_id
+ AdvantageContract "1" -- "0..*" AdvantageCollectionAttempt
+ AdvantageInstallment "1" -- "0..*" AdvantageCollectionAttempt
+ AdvantageCollectionMandate "1" -- "0..*" AdvantageCollectionAttempt
+ AdvantageServicingOperation "0..1" -- "0..*" AdvantageCollectionAttempt
+ Transaction "0..1" -- "0..*" AdvantageCollectionAttempt
+ User "1" -- "0..*" AdvantageCollectionAttempt : triggered_by_user_id
+ User "1" -- "0..*" AdvantageCollectionRun : actor_user_id
+ AdvantageCollectionRun ..> AdvantageCollectionAttempt : run_reference (no FK)
+
+ note bottom of AdvantageCollectionAttempt
+   A due or scheduled attempt is not proof of collection.
+   Failed attempts do not debit an account. A successful attempt links
+   to a servicing operation and, when posted, an internal transaction.
+ end note
+@enduml

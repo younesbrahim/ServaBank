@@ -1,0 +1,117 @@
+@startuml SEREVA_CUSTOMER_OPERATIONS_CLASS
+ title SEREVA BANK — Identity and Customer Operations Classes
+ left to right direction
+ skinparam classAttributeIconSize 0
+ skinparam linetype ortho
+ skinparam shadowing false
+ skinparam packageStyle rectangle
+ skinparam class { BackgroundColor #F8FAFC BorderColor #334155 FontColor #0F172A }
+
+ class User <<table>> {
+   id : BIGINT
+   username : TEXT
+   role : TEXT
+   client_id : BIGINT?
+   branch_id : BIGINT?
+ }
+ class Client <<table>> {
+   id : BIGINT
+   customer_number : TEXT
+   status : TEXT
+ }
+ class Branch <<table>> {
+   id : BIGINT
+   code : TEXT
+   name : TEXT
+ }
+ class Account <<table>> {
+   id : BIGINT
+   account_number : TEXT
+   client_id : BIGINT
+   currency : TEXT
+ }
+ class AuthSession <<table>> {
+   id : BIGINT
+   user_id : BIGINT
+   token_id : TEXT
+   expires_at : REAL
+   revoked_at : TEXT?
+ }
+ class MfaRecoveryCode <<table>> {
+   id : BIGINT
+   user_id : BIGINT
+   code_hash : TEXT
+   used_at : TEXT?
+ }
+ class EmailOtpChallenge <<table>> {
+   id : BIGINT
+   user_id : BIGINT
+   code_hash : TEXT
+   expires_at : REAL
+   used_at : REAL?
+ }
+ class VirtualCard <<table>> {
+   id : BIGINT
+   user_id : BIGINT
+   account_id : BIGINT
+   pan_fingerprint : TEXT
+   pan_ciphertext : TEXT
+   status : TEXT
+ }
+ class CustomerServiceRequest <<table>> {
+   id : BIGINT
+   reference : TEXT
+   client_id : BIGINT
+   branch_id : BIGINT?
+   submitted_by : BIGINT
+   request_type : TEXT
+   account_id : BIGINT?
+   status : TEXT
+   handled_by : BIGINT?
+   assigned_to : BIGINT?
+   priority : TEXT
+ }
+ class CustomerServiceRequestMessage <<table>> {
+   id : BIGINT
+   request_id : BIGINT
+   author_user_id : BIGINT
+   message : TEXT
+ }
+ class CustomerServiceRequestEvent <<table>> {
+   id : BIGINT
+   request_id : BIGINT
+   actor_user_id : BIGINT?
+   event_type : TEXT
+ }
+ class Notification <<table>> {
+   id : BIGINT
+   user_id : BIGINT
+   category : TEXT
+   title : TEXT
+   message : TEXT
+   read_at : TEXT?
+ }
+
+ User "1" *-- "0..*" AuthSession : ON DELETE CASCADE
+ User "1" *-- "0..*" MfaRecoveryCode : ON DELETE CASCADE
+ User "1" *-- "0..*" EmailOtpChallenge : ON DELETE CASCADE
+ User "1" -- "0..*" VirtualCard : user_id
+ Account "1" -- "0..*" VirtualCard : account_id
+ CustomerServiceRequest "1" *-- "0..*" CustomerServiceRequestMessage : ON DELETE CASCADE
+ CustomerServiceRequest "1" *-- "0..*" CustomerServiceRequestEvent : ON DELETE CASCADE
+ User "1" -- "0..*" Notification : user_id
+ Client "1" <-- "0..*" CustomerServiceRequest : client_id
+ Branch "0..1" <-- "0..*" CustomerServiceRequest : branch_id
+ Account "0..1" <-- "0..*" CustomerServiceRequest : account_id
+ User "1" <-- "0..*" CustomerServiceRequest : submitted_by
+ User "0..1" <-- "0..*" CustomerServiceRequest : handled_by
+ User "0..1" <-- "0..*" CustomerServiceRequest : assigned_to
+ User "1" -- "0..*" CustomerServiceRequestMessage : author_user_id
+ User "0..1" -- "0..*" CustomerServiceRequestEvent : actor_user_id
+
+ note right of VirtualCard
+   PAN ciphertext is protected at rest.
+   CVV is never persisted. Values are simulated
+   and are not payment credentials.
+ end note
+@enduml

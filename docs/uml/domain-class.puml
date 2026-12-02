@@ -1,0 +1,130 @@
+@startuml SEREVA_DOMAIN_CLASS_CORE
+ title SEREVA BANK — Core Banking Domain Classes
+ left to right direction
+ skinparam classAttributeIconSize 0
+ skinparam linetype ortho
+ skinparam shadowing false
+ skinparam packageStyle rectangle
+ skinparam class { BackgroundColor #F8FAFC BorderColor #334155 FontColor #0F172A }
+
+ package "Core banking" {
+  class Branch <<table>> {
+    id : BIGINT
+    code : TEXT
+    name : TEXT
+    active : BOOLEAN
+  }
+  class User <<table>> {
+    id : BIGINT
+    username : TEXT
+    role : ADMIN | MANAGER | TELLER | CUSTOMER
+    client_id : BIGINT?
+    branch_id : BIGINT?
+    active : BOOLEAN
+    mfa_enabled : BOOLEAN
+  }
+  class Client <<table>> {
+    id : BIGINT
+    customer_number : TEXT
+    email : TEXT
+    status : TEXT
+    branch_id : BIGINT?
+  }
+  class Account <<table>> {
+    id : BIGINT
+    account_number : TEXT
+    client_id : BIGINT
+    account_type : COURANT | EPARGNE
+    balance_cents : BIGINT
+    currency : CHAR(3) <<FK>>
+    status : ACTIVE | FROZEN | CLOSED
+  }
+  class Transaction <<table>> {
+    id : BIGINT
+    reference : TEXT
+    transaction_type : TEXT
+    source_account_id : BIGINT?
+    destination_account_id : BIGINT?
+    amount_cents : BIGINT
+    currency : TEXT
+    status : TEXT
+    idempotency_key : TEXT?
+  }
+  class LedgerEntry <<table>> {
+    id : BIGINT
+    transaction_id : BIGINT
+    account_id : BIGINT?
+    ledger_account_code : TEXT
+    entry_side : DEBIT | CREDIT
+    amount_cents : BIGINT
+    currency : TEXT
+  }
+  class ApprovalRequest <<table>> {
+    id : BIGINT
+    reference : TEXT
+    source_account_id : BIGINT
+    destination_account_id : BIGINT
+    amount_cents : BIGINT
+    status : TEXT
+    requested_by : BIGINT
+    reviewed_by : BIGINT?
+    transaction_id : BIGINT?
+  }
+  class Beneficiary <<table>> {
+    id : BIGINT
+    user_id : BIGINT
+    destination_account_id : BIGINT
+    nickname : TEXT
+    status : TEXT
+  }
+  class ScheduledTransfer <<table>> {
+    id : BIGINT
+    user_id : BIGINT
+    source_account_id : BIGINT
+    beneficiary_id : BIGINT
+    amount_cents : BIGINT
+    frequency : TEXT
+    status : TEXT
+  }
+ }
+
+ Branch "0..1" o-- "0..*" User : optional branch_id
+ Branch "0..1" o-- "0..*" Client : optional branch_id
+ Client "1" o-- "0..*" Account : client_id
+ Client "1" -- "0..1" User : customer login\n[PostgreSQL FK; SQLite logical link]
+ Account "0..1" <-- "0..*" Transaction : source_account_id
+ Account "0..1" <-- "0..*" Transaction : destination_account_id
+ User "0..1" -- "0..*" Transaction : created_by
+ Transaction "1" *-- "2..*" LedgerEntry : immutable posted journal lines
+ Account "0..1" -- "0..*" LedgerEntry : account_id
+ Account "1" <-- "0..*" ApprovalRequest : source_account_id
+ Account "1" <-- "0..*" ApprovalRequest : destination_account_id
+ User "1" <-- "0..*" ApprovalRequest : requested_by
+ User "0..1" <-- "0..*" ApprovalRequest : reviewed_by
+ Transaction "0..1" <-- "0..*" ApprovalRequest : transaction_id
+ User "1" *-- "0..*" Beneficiary : ON DELETE CASCADE
+ Account "1" <-- "0..*" Beneficiary : destination_account_id
+ User "1" *-- "0..*" ScheduledTransfer : ON DELETE CASCADE
+ Account "1" -- "0..*" ScheduledTransfer : source_account_id
+ Beneficiary "1" -- "0..*" ScheduledTransfer : beneficiary_id
+
+ note right of Transaction
+   Amounts are stored as integer cents.
+   Posted transactions have balanced DEBIT
+   and CREDIT ledger entries.
+ end note
+@enduml
+
+
+class CurrencyCatalog <<table>> {
+    code : CHAR(3) <<PK>>
+    name : VARCHAR(80)
+    symbol : VARCHAR(8)
+    minor_units : SMALLINT
+    active : SMALLINT
+    created_by : BIGINT <<FK>>
+    created_at : TEXT
+}
+
+CurrencyCatalog "1" -- "0..*" Account : currency code
+CurrencyCatalog "1" -- "0..*" Transaction : currency code

@@ -1,0 +1,91 @@
+@startuml SEREVA_DATABASE_ERD_SECURITY
+title SEREVA BANK — Identity and security database ERD
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam entity { BackgroundColor #F8FAFC BorderColor #334155 FontColor #0F172A }
+left to right direction
+package "Identity and security" {
+entity "audit_chain_state" as audit_chain_state {
+  id : INTEGER [NOT NULL] <<PK>>
+  last_event_id : INTEGER [NOT NULL] DEFAULT 0
+  last_hash : TEXT [NOT NULL]
+}
+entity "audit_logs" as audit_logs {
+  id : INTEGER [NOT NULL] <<PK>>
+  user_id : INTEGER [NULL] <<FK>>
+  action : TEXT [NOT NULL]
+  entity_type : TEXT [NOT NULL]
+  entity_id : INTEGER [NULL]
+  details : TEXT [NOT NULL] DEFAULT ''
+  created_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+  previous_hash : TEXT [NULL]
+  event_hash : TEXT [NULL]
+}
+entity "auth_sessions" as auth_sessions {
+  id : INTEGER [NOT NULL] <<PK>>
+  user_id : INTEGER [NOT NULL] <<FK>>
+  token_id : TEXT [NOT NULL] <<UK>>
+  client_ip : TEXT [NOT NULL] DEFAULT ''
+  user_agent : TEXT [NOT NULL] DEFAULT ''
+  created_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+  last_seen_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+  expires_at : REAL [NOT NULL]
+  revoked_at : TEXT [NULL]
+}
+entity "email_otp_challenges" as email_otp_challenges {
+  id : INTEGER [NOT NULL] <<PK>>
+  user_id : INTEGER [NOT NULL] <<FK>>
+  email : TEXT [NOT NULL]
+  code_hash : TEXT [NOT NULL]
+  created_at : REAL [NOT NULL]
+  expires_at : REAL [NOT NULL]
+  attempts : INTEGER [NOT NULL] DEFAULT 0
+  used_at : REAL [NULL]
+  request_ip : TEXT [NOT NULL] DEFAULT ''
+}
+entity "login_attempts" as login_attempts {
+  username_key : TEXT [NOT NULL] <<PK>>
+  client_ip : TEXT [NOT NULL] <<PK>>
+  failed_count : INTEGER [NOT NULL] DEFAULT 0
+  locked_until : REAL [NOT NULL] DEFAULT 0
+  updated_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+}
+note right of login_attempts
+  UNIQUE(username_key, client_ip)
+end note
+entity "mfa_recovery_codes" as mfa_recovery_codes {
+  id : INTEGER [NOT NULL] <<PK>>
+  user_id : INTEGER [NOT NULL] <<FK>>
+  code_hash : TEXT [NOT NULL]
+  used_at : TEXT [NULL]
+  created_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+}
+entity "security_events" as security_events {
+  id : INTEGER [NOT NULL] <<PK>>
+  user_id : INTEGER [NULL] <<FK>>
+  event_type : TEXT [NOT NULL]
+  severity : TEXT [NOT NULL] DEFAULT 'INFO'
+  source_ip : TEXT [NOT NULL] DEFAULT ''
+  user_agent : TEXT [NOT NULL] DEFAULT ''
+  details : TEXT [NOT NULL] DEFAULT ''
+  created_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+}
+entity "virtual_cards" as virtual_cards {
+  id : INTEGER [NOT NULL] <<PK>>
+  user_id : INTEGER [NOT NULL] <<FK>>
+  account_id : INTEGER [NOT NULL] <<FK, UK>>
+  pan_fingerprint : TEXT [NOT NULL] <<UK>>
+  last4 : TEXT [NOT NULL]
+  expiry_month : INTEGER [NOT NULL]
+  expiry_year : INTEGER [NOT NULL]
+  status : TEXT [NOT NULL] DEFAULT 'ACTIVE'
+  created_at : TEXT [NOT NULL] DEFAULT CURRENT_TIMESTAMP
+  revoked_at : TEXT [NULL]
+  pan_ciphertext : TEXT [NULL]
+  pan_key_version : INTEGER [NOT NULL] DEFAULT 1
+}
+}
+note bottom: Cross-domain references are shown in the full database-erd.puml.
+@enduml
